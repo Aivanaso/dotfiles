@@ -185,14 +185,15 @@ if [[ $- == *i* ]]; then
             fi
         done
         # Los atajos ya traen el modelo: su 1er argumento es el esfuerzo
-        [ "${COMP_WORDS[0]}" = "cl" ] || pos=$((pos + 1))
+        # (clc es `cl` con una variable de entorno delante: mismo reparto)
+        case "${COMP_WORDS[0]}" in cl|clc) ;; *) pos=$((pos + 1)) ;; esac
         case "$pos" in
             1) mapfile -t COMPREPLY < <(compgen -W "fable opus sonnet f o s" -- "$cur") ;;
             2) mapfile -t COMPREPLY < <(compgen -W "low medium high xhigh max l m h x" -- "$cur") ;;
             *) COMPREPLY=() ;;
         esac
     }
-    complete -F _cl_complete cl clf clo cls
+    complete -F _cl_complete cl clc clf clo cls
 fi
 
 # Añadir un alias a ~/.dotfiles.local (override: $DOTFILES_LOCAL) y

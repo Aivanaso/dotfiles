@@ -96,3 +96,9 @@ alias glf='git-log-interactive'
 alias clf='cl fable'    # fable, high
 alias clo='cl opus'     # opus, medium
 alias cls='cl sonnet'   # sonnet, medium (antes: clear)
+
+# Igual que `cl` (mismo [modelo] [esfuerzo] [args]) pero con Code Mode
+# experimental de Claude Code activo SOLO en esa invocación: el prefijo
+# VAR=valor delante de una función vale mientras dura la llamada y se
+# restaura después. No toca settings.json ni el entorno de la shell.
+alias clc='CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1 cl'
