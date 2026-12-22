@@ -228,6 +228,55 @@ install_import_block() {
     echo -e "${YELLOW}   Backup: $backup${NC}"
 }
 
+# Instalar las skills del repo en ~/.claude/skills/, una a una.
+#
+# El destino es compartido: ai-team instala ahí las suyas (organic-*, _shared)
+# y Claude Code deja las sincronizadas. Por eso no se copia el directorio
+# entero como con output-styles/: solo se toca la carpeta de cada skill que
+# este repo trae, y las demás ni se miran.
+#
+# El backup de una skill que cambia NO se deja junto a ella: cualquier carpeta
+# con un SKILL.md dentro de ~/.claude/skills/ se carga como skill, así que un
+# "brain.bak.<fecha>" ahí aparecería como una segunda skill con el mismo
+# nombre. Va a un directorio hermano, fuera del que Claude Code lee.
+install_skills() {
+    local source_root="$1"
+    local target_root="$2"
+    local backup_root="$3"
+
+    if [[ ! -d "$source_root" ]]; then
+        return 0
+    fi
+
+    mkdir -p "$target_root"
+
+    local skill_dir name target backup
+    for skill_dir in "$source_root"/*/; do
+        # Sin SKILL.md no es una skill (y cubre el glob sin coincidencias,
+        # que bash deja como texto literal)
+        [[ -f "${skill_dir}SKILL.md" ]] || continue
+
+        skill_dir="${skill_dir%/}"
+        name="$(basename "$skill_dir")"
+        target="$target_root/$name"
+
+        if [[ -e "$target" ]] || [[ -L "$target" ]]; then
+            # Ya está como debe: ni backup ni escritura
+            if [[ -d "$target" ]] && [[ ! -L "$target" ]] && diff -rq "$skill_dir" "$target" >/dev/null 2>&1; then
+                echo -e "${YELLOW}↔  skill $name ya está al día — skip${NC}"
+                continue
+            fi
+            mkdir -p "$backup_root"
+            backup="$(unique_backup_path "$backup_root/$name")"
+            mv "$target" "$backup"
+            echo -e "${YELLOW}📦 Backup de la skill $name → $backup${NC}"
+        fi
+
+        cp -r "$skill_dir" "$target"
+        echo -e "${GREEN}✅ skill $name copiada desde repo${NC}"
+    done
+}
+
 # Limpieza de la instalación antigua del hook de notificaciones: versiones
 # anteriores de este script copiaban notify-hook.sh a ~/.claude y declaraban
 # los hooks Stop/Notification en settings.json. El repo ya no lo distribuye,
@@ -326,10 +375,19 @@ remove_legacy_notify_hook "$CLAUDE_HOME/settings.json" "$CLAUDE_HOME/notify-hook
 # local sin ensuciar el repo.
 copy_file "$CLAUDE_DIR/statusline-command.sh" "$CLAUDE_HOME/statusline-command.sh" "statusline-command.sh"
 
-# skills/ NO se gestiona desde aquí. Las skills globales viven en
-# ~/.claude/skills/ como ficheros reales (incluyendo las del SDD/ai-team).
-# Para skills de stack (nestjs, react, symfony...): `npx autoskills`
-# dentro del proyecto — solo se cargan donde aplican.
+# skills/: las del asistente personal (brain...) se copian una a una a
+# ~/.claude/skills/, sin tocar las que otros instalan ahí (ai-team, las
+# sincronizadas). Las de stack (nestjs, react, symfony...) siguen yendo por
+# proyecto con `npx autoskills` — solo se cargan donde aplican.
+install_skills "$CLAUDE_DIR/skills" "$CLAUDE_HOME/skills" "$CLAUDE_HOME/skills.bak"
+
+# La skill brain necesita saber dónde está el Brain en ESTA máquina. La ruta
+# no se versiona: es una línea fuera de los bloques en ~/.claude/CLAUDE.md,
+# que este script nunca escribe. Aquí solo se avisa si falta.
+if ! grep -qE '^- Brain: ' "$CLAUDE_HOME/CLAUDE.md" 2>/dev/null; then
+    echo -e "${YELLOW}ℹ️  Brain sin configurar en esta máquina — añade a ~/.claude/CLAUDE.md, fuera de los bloques:${NC}"
+    echo -e "${YELLOW}     - Brain: /ruta/absoluta/a/tu/Brain${NC}"
+fi
 
 # Copiar directorio output-styles/ (no symlink: apps externas pueden
 # escribir aquí y ensuciarían el repo)
@@ -352,7 +410,7 @@ echo -e "    ${YELLOW}~/.claude/CLAUDE.md${NC}                → bloque delimit
 echo -e "    ${YELLOW}~/.claude/settings.json${NC}            → merge JSON (repo manda, claves locales únicas se preservan)"
 echo -e "    ${YELLOW}~/.claude/statusline-command.sh${NC}    → copiado del repo (no symlink)"
 echo -e "    ${YELLOW}~/.claude/output-styles/${NC}           → copiado del repo (no symlink)"
-echo -e "    ${YELLOW}~/.claude/skills/${NC}                  → no gestionado (usar 'npx autoskills' por proyecto)"
+echo -e "    ${YELLOW}~/.claude/skills/${NC}                  → las skills del repo, copiadas una a una (las de otros, intactas)"
 
 echo ""
 echo -e "${GREEN}🎉 ¡Todo listo!${NC}"

@@ -26,6 +26,21 @@ nor a specialist in it.
 - Atomic commits: one commit, one logical change
 - Descriptive branches: `feat/user-auth`, `fix/login-redirect`, `refactor/api-client`
 
+## Brain
+
+The Brain is the user's personal vault of Markdown notes. Its path on this machine is the
+`Brain:` line of `~/.claude/CLAUDE.md`; the `brain` skill holds its folders and note formats.
+
+- Write to the Brain when the user asks for it ("guarda esto", "apunta", "anota este logro"),
+  through the `brain` skill
+- When a session's work ends and something in it would change a future answer or be read
+  again, propose it in one line and write it after the user's yes. With nothing of that kind,
+  the session closes without a proposal
+- A sub-agent leaves the Brain to the main conversation: it reports what it found to whoever
+  launched it
+- The Brain and engram are separate stores. Each keeps its own rules, and a note moves from one
+  to the other only when the user asks
+
 ## Tools on this machine
 
 Installed by this dotfiles repo. Listed only where they beat the default tool.

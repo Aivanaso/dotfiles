@@ -8,7 +8,7 @@ This is a personal dotfiles repository for managing shell configurations, develo
 
 - **scripts/** - Installation and setup automation
 - **shell/** - Runtime shell functions, aliases, exports, and prompt
-- **claude/** - Claude Code configuration (global instructions, permissions, output styles)
+- **claude/** - Claude Code configuration (global instructions, permissions, output styles, the personal assistant's skills)
 - **git/** - Git global configuration
 - **config/** - Application configs (Starship prompt, Kitty terminal, Plymouth boot theme)
 - **Makefile** - Orchestrator for all installation targets
@@ -50,7 +50,7 @@ make help        # List all targets
 - Validates `curl`, `unzip`, `sha256sum` and `fc-cache` are present before acting, with a clear error otherwise (`curl`/`unzip`/`fontconfig` are all in `install_packages.sh`'s `PACKAGES` array)
 
 **install_claude.sh:**
-- Installs the Claude Code profile to `~/.claude/`: `CLAUDE.md` as a delimited block holding an `@import` to the repo's file (so the rest of that shared file survives), `settings.json` via a `jq` merge where the repo wins declared keys and local-only runtime keys are preserved, and `statusline-command.sh` plus `output-styles/` copied (not symlinked). It also cleans up the retired desktop-notification hook from older installs (see the `scripts/install_claude.sh` section)
+- Installs the Claude Code profile to `~/.claude/`: `CLAUDE.md` as a delimited block holding an `@import` to the repo's file (so the rest of that shared file survives), `settings.json` via a `jq` merge where the repo wins declared keys and local-only runtime keys are preserved, `statusline-command.sh` plus `output-styles/` copied (not symlinked), and each skill under `claude/skills/` copied into `~/.claude/skills/` on its own, leaving every other skill there alone. It also cleans up the retired desktop-notification hook from older installs (see the `scripts/install_claude.sh` section)
 - Backs up existing files with `.bak` timestamp before overwriting
 - Is idempotent (safe to run multiple times)
 - **Copies, never prunes:** a file removed from the repo survives in `~/.claude/` until it's deleted by hand. `output-styles/` is the exception — `copy_directory` moves the whole destination to a backup before copying, so it does track removals
@@ -146,11 +146,15 @@ Purpose: the Claude Code configuration this repo owns — what any session on th
 - `settings.json` — permission rules, output style and status line
 - `output-styles/` — `jarvis.md` (the default)
 - `statusline-command.sh` — the status line renderer
+- `skills/` — the personal assistant's skills, one directory each. Today: `brain/`, which writes a note (memoria, logro or nota) into the user's Brain, their vault of Markdown notes, with the folder and header each kind takes
 
-**Scope boundary:** this directory holds the standard AI configuration for the machine. The working protocol — ai-team, its `organic-*` skills and its agents — lives in its own repo and injects its own delimited block into `~/.claude/CLAUDE.md`. `install_import_block` is written so the two never overwrite each other.
+**Scope boundary:** this directory holds the standard AI configuration for the machine: how the assistant behaves, and no data of the user's. The working protocol — ai-team, its `organic-*` skills and its agents — lives in its own repo and injects its own delimited block into `~/.claude/CLAUDE.md`. `install_import_block` is written so the two never overwrite each other, and `install_skills` touches only the skill directories this repo ships.
+
+**The Brain's path is per machine.** The repo is public and the vault sits in a different place on each machine, so the path is one line the user writes by hand in `~/.claude/CLAUDE.md`, outside the delimited blocks (`- Brain: /absolute/path`). Both installers that write to that file keep everything outside their own block. `claude/CLAUDE.md` holds the rule (write on request, propose at the end of a session, sub-agents stay out) and the `brain` skill holds the formats; neither names a path.
 
 **What is deliberately NOT here:**
-- **Skills.** Stack skills (nestjs, react, symfony…) go per project with `npx autoskills`, so they only load where they apply. Global skills live directly under `~/.claude/skills/` and are managed by whoever installs them
+- **Stack skills.** nestjs, react, symfony… go per project with `npx autoskills`, so they only load where they apply. This repo ships only the skills that belong to every session, whatever the project
+- **The Brain itself.** Notes are data and live in the vault, synced by its own means; this repo never holds one
 - **A headless profile.** There was one (`~/.claude-headless/` plus a `claude -p` wrapper). It went unused — one log file and no crontab entry — because the same need is met by exporting `CLAUDE_CONFIG_DIR` at the point of use
 - **Cursor rules.** `install_claude.sh` used to generate `.mdc` files under `~/.cursor/rules/` from the repo's skills. Both went when Cursor stopped being used
 - **A PreToolUse Bash guard.** `bash-guard-hook.sh` denied `cd` combined with a redirection, and `for`/`while` loops over variables, so that permission prompts wouldn't stall a delegated task. Under auto mode the classifier never prompts — it approves or denies — so the failure it prevented cannot happen, while its false positives were real: it rejected any `git commit -m "$(...)"` whose message contained the word "for" or "while"
@@ -176,14 +180,15 @@ Purpose: install the Claude Code configuration into `~/.claude/`
 4. Legacy notify-hook cleanup. Older versions of this script installed a desktop-notification hook (`notify-hook.sh` plus `Stop`/`Notification` entries in `settings.json`); the repo no longer ships it, but the merge keeps local-only keys, so on an already-installed machine the hook would keep firing. The script removes only the hook entries whose command mentions `notify-hook.sh`, drops an event left empty (and the `hooks` object if it ends up empty), and leaves every other hook (ai-team's, for instance) and key untouched. It takes a timestamped `.bak` of `settings.json` before writing, writes through a temp file and moves it into place, and aborts with a red error if `jq` fails — never a half-written file. With nothing to clean it neither backs up nor writes. A leftover `~/.claude/notify-hook.sh` is moved to `notify-hook.sh.bak.<timestamp>`, not deleted
 5. `statusline-command.sh` → copied, not symlinked, so an external app editing it doesn't dirty the repo
 6. `output-styles/` → copied recursively, same rationale
-7. `skills/` is not managed here (see the scope boundary above)
+7. `skills/` → `install_skills` copies each directory under `claude/skills/` that holds a `SKILL.md` into `~/.claude/skills/<name>/`. One that already matches the repo is skipped with no backup and no write. One that differs is moved to `~/.claude/skills.bak/<name>.bak.<timestamp>` first — outside `skills/` on purpose, because any directory there with a `SKILL.md` loads as a skill and a backup beside the original would show up as a second skill of the same name. Skills this repo does not ship (ai-team's, the synced ones) are never read or written
+8. Brain check: when `~/.claude/CLAUDE.md` has no `- Brain: ` line, the script prints how to add it. It never writes the line itself
 
 **Key characteristics:**
 - Color-coded output (GREEN, YELLOW, RED)
 - Idempotent — safe to run multiple times
 - Backs up before replacing: each import/merge/copy helper takes its own timestamped backup (the `settings.json` merge skips it when the merged result equals what is already there)
 - No path hardcoded to one user — `settings.json` writes `$HOME` into the status line command, which runs through a shell that expands it
-- **Copies, it does not prune.** A file dropped from the repo survives in `~/.claude/` until deleted by hand. `output-styles/` is the exception: `copy_directory` moves the whole destination to a backup before copying, so removals there do propagate
+- **Copies, it does not prune.** A file dropped from the repo survives in `~/.claude/` until deleted by hand — a skill removed from `claude/skills/` included. `output-styles/` is the exception: `copy_directory` moves the whole destination to a backup before copying, so removals there do propagate
 
 ### shell/index.sh
 
