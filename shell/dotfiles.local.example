@@ -8,7 +8,7 @@
 # como punto de partida si añades un alias y el fichero todavía no existe.
 #
 # Qué va aquí y qué NO — la lista completa (con ejemplos reales) vive en
-# la cabecera de shell/local.sh y en CLAUDE.md, sección "Machine-local
+# la cabecera de shell/local.sh y en docs/arquitectura.md, párrafo "Machine-local
 # config"; no se repite aquí para que ambos sitios no se desincronicen.
 # En corto: SOLO lo específico de esta máquina (proxy, JAVA_HOME,
 # credenciales…) — lo que aplica a todas tus máquinas va en el repo
