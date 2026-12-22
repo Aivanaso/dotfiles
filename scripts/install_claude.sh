@@ -15,8 +15,8 @@ CLAUDE_DIR="$DOTFILES_DIR/claude"
 CLAUDE_HOME="$HOME/.claude"
 
 # Marcas del bloque que este script gestiona dentro de ~/.claude/CLAUDE.md.
-# El fichero es compartido con otros instaladores (ai-team usa
-# "<!-- ai-team:orchestrator -->"), así que se delimita lo propio.
+# El fichero es compartido (el usuario escribe ahí sus líneas, como la de
+# "- Brain:"), así que se delimita lo propio.
 BLOCK_START="<!-- dotfiles:import -->"
 BLOCK_END="<!-- /dotfiles:import -->"
 
@@ -145,9 +145,8 @@ copy_file() {
 # Instalar el @import al CLAUDE.md del repo como BLOQUE DELIMITADO dentro
 # de ~/.claude/CLAUDE.md, no como fichero completo.
 #
-# El fichero destino es compartido: otros instaladores escriben sus propios
-# bloques ahí (ai-team inyecta "<!-- ai-team:orchestrator -->"), y las apps
-# que escriben en ~/.claude/CLAUDE.md ensuciarían el repo si fuera symlink.
+# El fichero destino es compartido: el usuario y otras herramientas escriben
+# ahí, y esas escrituras ensuciarían el repo si fuera un symlink.
 # Reescribirlo entero en cada reinstall se llevaría por delante todo eso, así
 # que aquí solo se toca lo que hay entre las marcas de dotfiles.
 install_import_block() {
@@ -188,8 +187,7 @@ install_import_block() {
     # Resto del fichero = todo menos el bloque de dotfiles y menos la línea
     # de import suelta que instalaban las versiones anteriores de este script
     # (sin quitarla quedaría debajo del bloque nuevo y el CLAUDE.md del repo
-    # se cargaría dos veces). Lo demás se conserva intacto, bloque de ai-team
-    # incluido.
+    # se cargaría dos veces). Lo demás se conserva intacto.
     #
     # Dos ajustes de espaciado para que reinstalar no engorde el fichero: se
     # descarta la línea en blanco que seguía a lo recortado (era su separador,
@@ -230,7 +228,8 @@ install_import_block() {
 
 # Instalar las skills del repo en ~/.claude/skills/, una a una.
 #
-# El destino es compartido: ai-team instala ahí las suyas (organic-*, _shared)
+# El destino es compartido: ai-team instala ahí las suyas (ai-team, organic-*,
+# _shared)
 # y Claude Code deja las sincronizadas. Por eso no se copia el directorio
 # entero como con output-styles/: solo se toca la carpeta de cada skill que
 # este repo trae, y las demás ni se miran.
