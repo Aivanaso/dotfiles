@@ -43,7 +43,6 @@
     "ask": [
       "Bash(git rebase*)",
       "Bash(git branch -D*)",
-      "Bash(rm -rf*)",
       "Bash(sudo *)"
     ],
     "defaultMode": "auto"
