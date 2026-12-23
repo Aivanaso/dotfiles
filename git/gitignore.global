@@ -4,3 +4,5 @@ memorias-ivan/
 .agents/
 skills-lock.json
 .ai-team/
+
+**/.claude/settings.local.json
